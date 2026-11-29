@@ -18,38 +18,43 @@ public class Main {
 			printMenu();
 			int choice = InputUtility.readInt("Enter your choice: ");
 			
-			switch (choice) {
-			case 1:
-				System.out.println("[Stub] Create Customer selected.");
-                break;
-			case 2:
-				System.out.println("[Stub] Create Bank Account selected.");
-                break;
-			case 3:
-                System.out.println("[Stub] View Customer Details selected.");
-                break;
-			case 4:
-                System.out.println("[Stub] Deposit Money selected.");
-                break;
-			case 5:
-                System.out.println("[Stub] Withdraw Money selected.");
-                break;
-			case 6:
-                System.out.println("[Stub] Check Account Balance selected.");
-                break;
-			case 7:
-                System.out.println("[Stub] Transfer Money selected.");
-                break;
-			case 8:
-                System.out.println("[Stub] View Transaction History selected.");
-                break;
-			case 9:
-                running = false;
-                System.out.println("Exiting Banking Management System. Goodbye!");
-                break;
-			default:
-                System.out.println("Invalid choice. Please select an option between 1 and 9.");
-                
+			
+			try {
+				switch (choice) {
+				case 1:
+					handleCreateCustomer();
+	                break;
+				case 2:
+					handleCreateAccount();
+	                break;
+				case 3:
+					handleViewCustomerDetails();
+	                break;
+				case 4:
+	                System.out.println("[Stub] Deposit Money selected.");
+	                break;
+				case 5:
+	                System.out.println("[Stub] Withdraw Money selected.");
+	                break;
+				case 6:
+	                System.out.println("[Stub] Check Account Balance selected.");
+	                break;
+				case 7:
+	                System.out.println("[Stub] Transfer Money selected.");
+	                break;
+				case 8:
+	                System.out.println("[Stub] View Transaction History selected.");
+	                break;
+				case 9:
+	                running = false;
+	                System.out.println("Exiting Banking Management System. Goodbye!");
+	                break;
+				default:
+	                System.out.println("Invalid choice. Please select an option between 1 and 9.");
+	                
+				}
+			} catch (InvalidAccountException | IllegalArgumentException e) {
+				System.out.println("Operation failed: " + e.getMessage());
 			}
 		}
 		
@@ -71,5 +76,22 @@ public class Main {
         System.out.println("9. Exit");
         System.out.println();
     }
+	
+	private static void handleCreateCustomer() {
+		String name = InputUtility.readString("Enter customer name: ");
+        String email = InputUtility.readString("Enter email: ");
+        String phone = InputUtility.readString("Enter phone number: ");
+	}
+	
+	private static void handleCreateAccount() throws InvalidAccountException {
+		int customerId = InputUtility.readInt("Enter Customer ID: ");
+        String type = InputUtility.readString("Enter Account Type (1-Savings, 2-Current): ");
+	}
+	
+	private static void handleViewCustomerDetails() throws InvalidAccountException {
+		int customerId = InputUtility.readInt("Enter Customer ID: ");
+	}
+	
+	
 
 }
