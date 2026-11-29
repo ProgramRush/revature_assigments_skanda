@@ -12,7 +12,48 @@ public class Main {
 
 	public static void main(String[] args) {
 		// TODO Auto-generated method stub
-		printMenu();
+		boolean running = true;
+		
+		while (running) {
+			printMenu();
+			int choice = InputUtility.readInt("Enter your choice: ");
+			
+			switch (choice) {
+			case 1:
+				System.out.println("[Stub] Create Customer selected.");
+                break;
+			case 2:
+				System.out.println("[Stub] Create Bank Account selected.");
+                break;
+			case 3:
+                System.out.println("[Stub] View Customer Details selected.");
+                break;
+			case 4:
+                System.out.println("[Stub] Deposit Money selected.");
+                break;
+			case 5:
+                System.out.println("[Stub] Withdraw Money selected.");
+                break;
+			case 6:
+                System.out.println("[Stub] Check Account Balance selected.");
+                break;
+			case 7:
+                System.out.println("[Stub] Transfer Money selected.");
+                break;
+			case 8:
+                System.out.println("[Stub] View Transaction History selected.");
+                break;
+			case 9:
+                running = false;
+                System.out.println("Exiting Banking Management System. Goodbye!");
+                break;
+			default:
+                System.out.println("Invalid choice. Please select an option between 1 and 9.");
+                
+			}
+		}
+		
+		InputUtility.closeScanner();
 	}
 	
 	private static void printMenu() {
