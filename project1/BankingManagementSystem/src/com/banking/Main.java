@@ -8,7 +8,10 @@ import com.banking.model.Transaction;
 import com.banking.operations.BankingOperations;
 import com.banking.utility.InputUtility;
 
+import java.util.List;
+
 public class Main {
+	private static final BankOperations bankOps = new BankingOperations();
 
 	public static void main(String[] args) {
 		// TODO Auto-generated method stub
@@ -81,15 +84,35 @@ public class Main {
 		String name = InputUtility.readString("Enter customer name: ");
         String email = InputUtility.readString("Enter email: ");
         String phone = InputUtility.readString("Enter phone number: ");
+        
+        Customer customer = bankOps.createCustomer(name, email, phone);
+        System.out.println("Customer created successfully! Generated Customer ID: " + customer.getCustomerId());
 	}
 	
 	private static void handleCreateAccount() throws InvalidAccountException {
 		int customerId = InputUtility.readInt("Enter Customer ID: ");
         String type = InputUtility.readString("Enter Account Type (1-Savings, 2-Current): ");
+        
+        Account account = bankOps.createBankAccount(customerId, type);
+        System.out.println("Bank account created successfully!");
+        System.out.println(account);
 	}
 	
 	private static void handleViewCustomerDetails() throws InvalidAccountException {
 		int customerId = InputUtility.readInt("Enter Customer ID: ");
+		
+		Customer customer = bankOps.getCustomerDetails(customerId);
+		System.out.println("\n--- Customer Details ---");
+		System.out.println(customer);
+		
+		List<Account> accounts = bankOps.getCustomerAccounts(customerId);
+		if (accounts.isEmpty()) {
+            System.out.println("No bank accounts linked to this customer.");
+        }
+		else {
+            System.out.println("--- Linked Accounts ---");
+            accounts.forEach(System.out::println);
+        }
 	}
 	
 	
