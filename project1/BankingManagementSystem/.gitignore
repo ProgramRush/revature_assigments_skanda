@@ -25,3 +25,7 @@ bin/
 *.bak
 *.swp
 *~.nib
+
+# Local database credentials
+resources/db.properties
+*.properties

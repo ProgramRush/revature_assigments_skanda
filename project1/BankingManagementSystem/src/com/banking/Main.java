@@ -1,6 +1,7 @@
 package com.banking;
 
 import com.banking.exception.InsufficientBalanceException;
+
 import com.banking.exception.InvalidAccountException;
 import com.banking.model.Account;
 import com.banking.model.Customer;
@@ -9,6 +10,7 @@ import com.banking.operations.BankingOperations;
 import com.banking.utility.InputUtility;
 
 import java.util.List;
+import java.sql.SQLException;
 
 public class Main {
 	private static final BankOperations bankOps = new BankingOperations();
@@ -58,7 +60,9 @@ public class Main {
 				}
 			} catch (InvalidAccountException | IllegalArgumentException e) {
 				System.out.println("Operation failed: " + e.getMessage());
-			}
+			} catch (SQLException e) {
+                System.out.println("Database error: " + e.getMessage());
+            }
 		}
 		
 		InputUtility.closeScanner();
@@ -80,7 +84,7 @@ public class Main {
         System.out.println();
     }
 	
-	private static void handleCreateCustomer() {
+	private static void handleCreateCustomer() throws SQLException {
 		String name = InputUtility.readString("Enter customer name: ");
         String email = InputUtility.readString("Enter email: ");
         String phone = InputUtility.readString("Enter phone number: ");
@@ -89,7 +93,7 @@ public class Main {
         System.out.println("Customer created successfully! Generated Customer ID: " + customer.getCustomerId());
 	}
 	
-	private static void handleCreateAccount() throws InvalidAccountException {
+	private static void handleCreateAccount() throws SQLException, InvalidAccountException {
 		int customerId = InputUtility.readInt("Enter Customer ID: ");
         String type = InputUtility.readString("Enter Account Type (1-Savings, 2-Current): ");
         
@@ -98,7 +102,7 @@ public class Main {
         System.out.println(account);
 	}
 	
-	private static void handleViewCustomerDetails() throws InvalidAccountException {
+	private static void handleViewCustomerDetails() throws SQLException, InvalidAccountException {
 		int customerId = InputUtility.readInt("Enter Customer ID: ");
 		
 		Customer customer = bankOps.getCustomerDetails(customerId);
