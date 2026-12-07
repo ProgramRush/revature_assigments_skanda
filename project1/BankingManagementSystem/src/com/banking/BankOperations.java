@@ -1,5 +1,6 @@
 package com.banking;
 
+import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.model.Account;
 import com.banking.model.Customer;
@@ -12,4 +13,8 @@ public interface BankOperations {
 	List<Account> getCustomerAccounts(int customerId) throws SQLException;
     Account createBankAccount(int customerId, String accountType) throws SQLException, InvalidAccountException;
     Account getAccount(long accountNumber) throws SQLException, InvalidAccountException;
+    
+    double deposit(long accountNumber, double amount) throws SQLException, InvalidAccountException;
+    double withdraw(long accountNumber, double amount) throws SQLException, InvalidAccountException, InsufficientBalanceException;
+    double checkBalance(long accountNumber) throws SQLException, InvalidAccountException;
 }

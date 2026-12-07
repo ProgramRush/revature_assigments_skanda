@@ -2,6 +2,7 @@ package com.banking.operations;
 
 import com.banking.BankOperations;
 import com.banking.database.DBConnection;
+import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.InvalidAccountException;
 import com.banking.model.Account;
 import com.banking.model.CurrentAccount;
@@ -136,6 +137,91 @@ public class BankingOperations implements BankOperations {
         }
         throw new InvalidAccountException("Account number " + accountNumber + " not found.");
 	}
+	
+	@Override
+    public double deposit(long accountNumber, double amount) throws SQLException, InvalidAccountException {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Deposit amount must be greater than $0.00.");
+        }
+
+        Account account = getAccount(accountNumber);
+        double newBalance = account.getBalance() + amount;
+
+        String updateSql = "UPDATE accounts SET balance = ? WHERE account_number = ?";
+        String logSql = "INSERT INTO transactions (account_number, transaction_type, amount, transaction_reference) VALUES (?, ?, ?, ?)";
+
+        try (Connection conn = DBConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try (PreparedStatement updatePs = conn.prepareStatement(updateSql);
+                 PreparedStatement logPs = conn.prepareStatement(logSql)) {
+
+                updatePs.setDouble(1, newBalance);
+                updatePs.setLong(2, accountNumber);
+                updatePs.executeUpdate();
+
+                logPs.setLong(1, accountNumber);
+                logPs.setString(2, "DEPOSIT");
+                logPs.setDouble(3, amount);
+                logPs.setString(4, AccountNumberGenerator.generateTransferReference());
+                logPs.executeUpdate();
+
+                conn.commit();
+                return newBalance;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        }
+    }
+
+    @Override
+    public double withdraw(long accountNumber, double amount)
+            throws SQLException, InvalidAccountException, InsufficientBalanceException {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Withdrawal amount must be greater than $0.00.");
+        }
+
+        Account account = getAccount(accountNumber);
+
+        if (amount > account.getBalance()) {
+            throw new InsufficientBalanceException(
+                    String.format("Insufficient funds. Available balance: $%.2f, Requested: $%.2f",
+                            account.getBalance(), amount));
+        }
+
+        double newBalance = account.getBalance() - amount;
+
+        String updateSql = "UPDATE accounts SET balance = ? WHERE account_number = ?";
+        String logSql = "INSERT INTO transactions (account_number, transaction_type, amount, transaction_reference) VALUES (?, ?, ?, ?)";
+
+        try (Connection conn = DBConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try (PreparedStatement updatePs = conn.prepareStatement(updateSql);
+                 PreparedStatement logPs = conn.prepareStatement(logSql)) {
+
+                updatePs.setDouble(1, newBalance);
+                updatePs.setLong(2, accountNumber);
+                updatePs.executeUpdate();
+
+                logPs.setLong(1, accountNumber);
+                logPs.setString(2, "WITHDRAWAL");
+                logPs.setDouble(3, amount);
+                logPs.setString(4, AccountNumberGenerator.generateTransferReference());
+                logPs.executeUpdate();
+
+                conn.commit();
+                return newBalance;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        }
+    }
+
+    @Override
+    public double checkBalance(long accountNumber) throws SQLException, InvalidAccountException {
+        return getAccount(accountNumber).getBalance();
+    }
 	
 	private Account mapRowToAccount(ResultSet rs) throws SQLException {
         long accountNumber = rs.getLong("account_number");

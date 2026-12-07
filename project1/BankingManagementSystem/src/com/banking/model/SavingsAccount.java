@@ -12,7 +12,7 @@ public class SavingsAccount extends Account {
     public void validateWithdrawal(double amount) throws InsufficientBalanceException {
         if (amount > getBalance()) {
             throw new InsufficientBalanceException(
-                String.format("Insufficient balance in Savings account. Available: Rs. %.2f, Requested: Rs. %.2f",
+                String.format("Insufficient balance in Savings account. Available: $%.2f, Requested: $%.2f",
                         getBalance(), amount));
         }
     }

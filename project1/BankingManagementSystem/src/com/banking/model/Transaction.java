@@ -32,7 +32,7 @@ public class Transaction {
     public String toString() {
         String dateStr = transactionDate.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
         String refStr = (transactionReference != null) ? transactionReference : "-";
-        return String.format("%-20s | %-16s | Rs. %10.2f | Ref: %s",
+        return String.format("%-20s | %-16s | $%10.2f | Ref: %s",
                 dateStr, transactionType, amount, refStr);
     }
 }

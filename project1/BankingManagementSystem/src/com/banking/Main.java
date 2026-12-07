@@ -1,7 +1,6 @@
 package com.banking;
 
 import com.banking.exception.InsufficientBalanceException;
-
 import com.banking.exception.InvalidAccountException;
 import com.banking.model.Account;
 import com.banking.model.Customer;
@@ -36,13 +35,13 @@ public class Main {
 					handleViewCustomerDetails();
 	                break;
 				case 4:
-	                System.out.println("[Stub] Deposit Money selected.");
+					handleDeposit();
 	                break;
 				case 5:
-	                System.out.println("[Stub] Withdraw Money selected.");
+					handleWithdraw();
 	                break;
 				case 6:
-	                System.out.println("[Stub] Check Account Balance selected.");
+					handleCheckBalance();
 	                break;
 				case 7:
 	                System.out.println("[Stub] Transfer Money selected.");
@@ -58,7 +57,7 @@ public class Main {
 	                System.out.println("Invalid choice. Please select an option between 1 and 9.");
 	                
 				}
-			} catch (InvalidAccountException | IllegalArgumentException e) {
+			} catch (InvalidAccountException | InsufficientBalanceException | IllegalArgumentException e) {
 				System.out.println("Operation failed: " + e.getMessage());
 			} catch (SQLException e) {
                 System.out.println("Database error: " + e.getMessage());
@@ -119,6 +118,27 @@ public class Main {
         }
 	}
 	
+	private static void handleDeposit() throws SQLException, InvalidAccountException {
+        long accountNumber = InputUtility.readLong("Enter Account Number: ");
+        double amount = InputUtility.readDouble("Enter Deposit Amount: ");
+
+        double updatedBalance = bankOps.deposit(accountNumber, amount);
+        System.out.printf("Deposit successful! Updated Balance: $%.2f%n", updatedBalance);
+    }
 	
+	private static void handleWithdraw() throws SQLException, InvalidAccountException, InsufficientBalanceException {
+        long accountNumber = InputUtility.readLong("Enter Account Number: ");
+        double amount = InputUtility.readDouble("Enter Withdrawal Amount: ");
+
+        double updatedBalance = bankOps.withdraw(accountNumber, amount);
+        System.out.printf("Withdrawal successful! Updated Balance: $%.2f%n", updatedBalance);
+    }
+	
+	private static void handleCheckBalance() throws SQLException, InvalidAccountException {
+        long accountNumber = InputUtility.readLong("Enter Account Number: ");
+        Account account = bankOps.getAccount(accountNumber);
+        System.out.printf("Account %d (%s) Current Balance: $%.2f%n",
+                account.getAccountNumber(), account.getAccountType(), account.getBalance());
+    }
 
 }

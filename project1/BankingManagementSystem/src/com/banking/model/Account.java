@@ -37,7 +37,7 @@ public abstract class Account {
     
     @Override
     public String toString() {
-        return String.format("Account #: %d | Type: %s | Balance: Rs. %.2f | Opened: %s",
+        return String.format("Account #: %d | Type: %s | Balance:  $%.2f | Opened: %s",
                 accountNumber, accountType, balance, createdDate);
     }
 }
