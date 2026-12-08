@@ -5,6 +5,7 @@ import com.banking.exception.InvalidAccountException;
 import com.banking.model.Account;
 import com.banking.model.Customer;
 import com.banking.model.Transaction;
+import com.banking.model.TransactionSummary;
 
 import java.util.List;
 import java.sql.SQLException;
@@ -22,4 +23,6 @@ public interface BankOperations {
     String transferFunds(long fromAccountNumber, long toAccountNumber, double amount)
             throws SQLException, InvalidAccountException, InsufficientBalanceException;
     List<Transaction> getTransactionHistory(long accountNumber) throws SQLException, InvalidAccountException;
+	
+    TransactionSummary generateTransactionSummary(List<Transaction> transactions);
 }

@@ -5,6 +5,7 @@ import com.banking.exception.InvalidAccountException;
 import com.banking.model.Account;
 import com.banking.model.Customer;
 import com.banking.model.Transaction;
+import com.banking.model.TransactionSummary;
 import com.banking.operations.BankingOperations;
 import com.banking.utility.InputUtility;
 
@@ -162,6 +163,10 @@ public class Main {
         }
 
         transactions.forEach(System.out::println);
+        
+        TransactionSummary summary = bankOps.generateTransactionSummary(transactions);
+        System.out.println("\n--- Account Transaction Summary ---");
+        System.out.println(summary);
         
 	}
 

@@ -9,6 +9,7 @@ import com.banking.model.CurrentAccount;
 import com.banking.model.Customer;
 import com.banking.model.SavingsAccount;
 import com.banking.model.Transaction;
+import com.banking.model.TransactionSummary;
 import com.banking.utility.AccountNumberGenerator;
 
 import java.time.LocalDate;
@@ -42,7 +43,7 @@ public class BankingOperations implements BankOperations {
         }
 		String insertSql = "INSERT INTO customers (customer_id, customer_name, email, phone) VALUES (?, ?, ?, ?)";
 
-        try (Connection conn = DBConnection.getConnection()) {
+		try (Connection conn = connectionSupplier.get()) {
             int customerId;
             do {
                 customerId = AccountNumberGenerator.generateCustomerId();
@@ -65,7 +66,7 @@ public class BankingOperations implements BankOperations {
 	public Customer getCustomerDetails(int customerId) throws SQLException, InvalidAccountException {
 		String sql = "SELECT customer_id, customer_name, email, phone FROM customers WHERE customer_id = ?";
 
-        try (Connection conn = DBConnection.getConnection();
+		try (Connection conn = connectionSupplier.get();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, customerId);
 
@@ -88,7 +89,7 @@ public class BankingOperations implements BankOperations {
 		String sql = "SELECT account_number, customer_id, account_type, balance, created_date FROM accounts WHERE customer_id = ?";
         List<Account> accountList = new ArrayList<>();
 
-        try (Connection conn = DBConnection.getConnection();
+        try (Connection conn = connectionSupplier.get();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, customerId);
 
@@ -117,7 +118,7 @@ public class BankingOperations implements BankOperations {
         String insertSql = "INSERT INTO accounts (account_number, customer_id, account_type, balance, created_date) VALUES (?, ?, ?, ?, ?)";
         LocalDate createdDate = LocalDate.now();
 
-        try (Connection conn = DBConnection.getConnection()) {
+        try (Connection conn = connectionSupplier.get()) {
             long accountNumber;
             do {
                 accountNumber = AccountNumberGenerator.generateAccountNumber();
@@ -142,7 +143,7 @@ public class BankingOperations implements BankOperations {
     public Account getAccount(long accountNumber) throws SQLException, InvalidAccountException {
 		String sql = "SELECT account_number, customer_id, account_type, balance, created_date FROM accounts WHERE account_number = ?";
 
-        try (Connection conn = DBConnection.getConnection();
+		try (Connection conn = connectionSupplier.get();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, accountNumber);
 
@@ -167,7 +168,7 @@ public class BankingOperations implements BankOperations {
         String updateSql = "UPDATE accounts SET balance = ? WHERE account_number = ?";
         String logSql = "INSERT INTO transactions (account_number, transaction_type, amount, transaction_reference) VALUES (?, ?, ?, ?)";
 
-        try (Connection conn = DBConnection.getConnection()) {
+        try (Connection conn = connectionSupplier.get()) {
             conn.setAutoCommit(false);
             try (PreparedStatement updatePs = conn.prepareStatement(updateSql);
                  PreparedStatement logPs = conn.prepareStatement(logSql)) {
@@ -211,7 +212,7 @@ public class BankingOperations implements BankOperations {
         String updateSql = "UPDATE accounts SET balance = ? WHERE account_number = ?";
         String logSql = "INSERT INTO transactions (account_number, transaction_type, amount, transaction_reference) VALUES (?, ?, ?, ?)";
 
-        try (Connection conn = DBConnection.getConnection()) {
+        try (Connection conn = connectionSupplier.get()) {
             conn.setAutoCommit(false);
             try (PreparedStatement updatePs = conn.prepareStatement(updateSql);
                  PreparedStatement logPs = conn.prepareStatement(logSql)) {
@@ -337,6 +338,34 @@ public class BankingOperations implements BankOperations {
             }
         }
         return history;
+    }
+    
+    @Override
+    public TransactionSummary generateTransactionSummary(List<Transaction> transactions) {
+        if (transactions == null || transactions.isEmpty()) {
+            return new TransactionSummary(0, 0.0, 0.0, 0.0);
+        }
+
+        long count = transactions.size();
+
+        double totalCredits = transactions.stream()
+                .filter(t -> "DEPOSIT".equalsIgnoreCase(t.getTransactionType())
+                          || "TRANSFER_CREDIT".equalsIgnoreCase(t.getTransactionType()))
+                .mapToDouble(Transaction::getAmount)
+                .sum();
+
+        double totalDebits = transactions.stream()
+                .filter(t -> "WITHDRAWAL".equalsIgnoreCase(t.getTransactionType())
+                          || "TRANSFER_DEBIT".equalsIgnoreCase(t.getTransactionType()))
+                .mapToDouble(Transaction::getAmount)
+                .sum();
+
+        double maxTxn = transactions.stream()
+                .mapToDouble(Transaction::getAmount)
+                .max()
+                .orElse(0.0);
+
+        return new TransactionSummary(count, totalCredits, totalDebits, maxTxn);
     }
 	
 	private Account mapRowToAccount(ResultSet rs) throws SQLException {
