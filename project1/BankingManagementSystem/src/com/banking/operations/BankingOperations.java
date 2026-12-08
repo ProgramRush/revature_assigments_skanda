@@ -18,6 +18,21 @@ import java.sql.Date;
 
 
 public class BankingOperations implements BankOperations {
+	
+	@FunctionalInterface
+    interface ConnectionSupplier {
+        Connection get() throws SQLException;
+    }
+	
+	private final ConnectionSupplier connectionSupplier;
+	
+	public BankingOperations() {
+        this(DBConnection::getConnection);
+    }
+
+    BankingOperations(ConnectionSupplier connectionSupplier) {
+        this.connectionSupplier = connectionSupplier;
+    }
 	@Override
     public Customer createCustomer(String name, String email, String phone) throws SQLException {
 		if (name == null || name.isBlank() || email == null || email.isBlank() || phone == null || phone.isBlank()) {
@@ -221,6 +236,67 @@ public class BankingOperations implements BankOperations {
     @Override
     public double checkBalance(long accountNumber) throws SQLException, InvalidAccountException {
         return getAccount(accountNumber).getBalance();
+    }
+    
+    @Override
+    public String transferFunds(long fromAccountNumber, long toAccountNumber, double amount)
+            throws SQLException, InvalidAccountException, InsufficientBalanceException {
+        if (fromAccountNumber == toAccountNumber) {
+            throw new IllegalArgumentException("Source and destination accounts cannot be the same.");
+        }
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Transfer amount must be greater than $0.00.");
+        }
+
+        Account sourceAccount = getAccount(fromAccountNumber);
+        Account targetAccount = getAccount(toAccountNumber);
+
+        if (amount > sourceAccount.getBalance()) {
+            throw new InsufficientBalanceException(
+                    String.format("Insufficient funds for transfer. Available: $%.2f, Requested: $%.2f",
+                            sourceAccount.getBalance(), amount));
+        }
+
+        String reference = AccountNumberGenerator.generateTransferReference();
+        String updateSql = "UPDATE accounts SET balance = ? WHERE account_number = ?";
+        String logSql = "INSERT INTO transactions (account_number, transaction_type, amount, transaction_reference) VALUES (?, ?, ?, ?)";
+
+        try (Connection conn = connectionSupplier.get()) {
+            conn.setAutoCommit(false);
+            try (PreparedStatement updatePs = conn.prepareStatement(updateSql);
+                 PreparedStatement logPs = conn.prepareStatement(logSql)) {
+
+                // 1. Debit source account
+                updatePs.setDouble(1, sourceAccount.getBalance() - amount);
+                updatePs.setLong(2, fromAccountNumber);
+                updatePs.executeUpdate();
+
+                // 2. Credit destination account
+                updatePs.setDouble(1, targetAccount.getBalance() + amount);
+                updatePs.setLong(2, toAccountNumber);
+                updatePs.executeUpdate();
+
+                // 3. Log TRANSFER_DEBIT
+                logPs.setLong(1, fromAccountNumber);
+                logPs.setString(2, "TRANSFER_DEBIT");
+                logPs.setDouble(3, amount);
+                logPs.setString(4, reference);
+                logPs.executeUpdate();
+
+                // 4. Log TRANSFER_CREDIT
+                logPs.setLong(1, toAccountNumber);
+                logPs.setString(2, "TRANSFER_CREDIT");
+                logPs.setDouble(3, amount);
+                logPs.setString(4, reference);
+                logPs.executeUpdate();
+
+                conn.commit();
+                return reference;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        }
     }
 	
 	private Account mapRowToAccount(ResultSet rs) throws SQLException {

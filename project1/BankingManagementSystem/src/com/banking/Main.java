@@ -44,7 +44,7 @@ public class Main {
 					handleCheckBalance();
 	                break;
 				case 7:
-	                System.out.println("[Stub] Transfer Money selected.");
+					handleTransfer();
 	                break;
 				case 8:
 	                System.out.println("[Stub] View Transaction History selected.");
@@ -139,6 +139,16 @@ public class Main {
         Account account = bankOps.getAccount(accountNumber);
         System.out.printf("Account %d (%s) Current Balance: $%.2f%n",
                 account.getAccountNumber(), account.getAccountType(), account.getBalance());
+    }
+	
+	private static void handleTransfer()
+            throws SQLException, InvalidAccountException, InsufficientBalanceException {
+        long fromAccount = InputUtility.readLong("Enter Sender Account Number: ");
+        long toAccount = InputUtility.readLong("Enter Receiver Account Number: ");
+        double amount = InputUtility.readDouble("Enter Transfer Amount: ");
+
+        String reference = bankOps.transferFunds(fromAccount, toAccount, amount);
+        System.out.printf("Transfer of $%.2f completed! Reference ID: %s%n", amount, reference);
     }
 
 }

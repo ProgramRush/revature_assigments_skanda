@@ -17,4 +17,6 @@ public interface BankOperations {
     double deposit(long accountNumber, double amount) throws SQLException, InvalidAccountException;
     double withdraw(long accountNumber, double amount) throws SQLException, InvalidAccountException, InsufficientBalanceException;
     double checkBalance(long accountNumber) throws SQLException, InvalidAccountException;
+    String transferFunds(long fromAccountNumber, long toAccountNumber, double amount)
+            throws SQLException, InvalidAccountException, InsufficientBalanceException;
 }
