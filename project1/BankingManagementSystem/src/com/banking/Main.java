@@ -47,7 +47,7 @@ public class Main {
 					handleTransfer();
 	                break;
 				case 8:
-	                System.out.println("[Stub] View Transaction History selected.");
+					handleTransactionHistory();
 	                break;
 				case 9:
 	                running = false;
@@ -150,5 +150,19 @@ public class Main {
         String reference = bankOps.transferFunds(fromAccount, toAccount, amount);
         System.out.printf("Transfer of $%.2f completed! Reference ID: %s%n", amount, reference);
     }
+	
+	private static void handleTransactionHistory() throws SQLException, InvalidAccountException {
+        long accountNumber = InputUtility.readLong("Enter Account Number: ");
+        List<Transaction> transactions = bankOps.getTransactionHistory(accountNumber);
+
+        System.out.println("\n--- Transaction History for Account " + accountNumber + " ---");
+        if (transactions.isEmpty()) {
+            System.out.println("No transactions recorded for this account.");
+            return;
+        }
+
+        transactions.forEach(System.out::println);
+        
+	}
 
 }

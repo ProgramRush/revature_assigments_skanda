@@ -8,9 +8,11 @@ import com.banking.model.Account;
 import com.banking.model.CurrentAccount;
 import com.banking.model.Customer;
 import com.banking.model.SavingsAccount;
+import com.banking.model.Transaction;
 import com.banking.utility.AccountNumberGenerator;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.sql.*;
 import java.sql.Date;
@@ -297,6 +299,44 @@ public class BankingOperations implements BankOperations {
                 throw e;
             }
         }
+    }
+    
+    @Override
+    public List<Transaction> getTransactionHistory(long accountNumber) throws SQLException, InvalidAccountException {
+        getAccount(accountNumber);
+
+        String joinSql = "SELECT t.transaction_id, t.account_number, t.transaction_type, " +
+                         "t.amount, t.transaction_reference, t.transaction_date, " +
+                         "a.account_type, c.customer_name " +
+                         "FROM transactions t " +
+                         "INNER JOIN accounts a ON t.account_number = a.account_number " +
+                         "INNER JOIN customers c ON a.customer_id = c.customer_id " +
+                         "WHERE t.account_number = ? " +
+                         "ORDER BY t.transaction_date DESC, t.transaction_id DESC";
+
+        List<Transaction> history = new ArrayList<>();
+
+        try (Connection conn = connectionSupplier.get();
+             PreparedStatement ps = conn.prepareStatement(joinSql)) {
+            ps.setLong(1, accountNumber);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Timestamp ts = rs.getTimestamp("transaction_date");
+                    LocalDateTime txDate = (ts != null) ? ts.toLocalDateTime() : LocalDateTime.now();
+
+                    history.add(new Transaction(
+                            rs.getInt("transaction_id"),
+                            rs.getLong("account_number"),
+                            rs.getString("transaction_type"),
+                            rs.getDouble("amount"),
+                            rs.getString("transaction_reference"),
+                            txDate
+                    ));
+                }
+            }
+        }
+        return history;
     }
 	
 	private Account mapRowToAccount(ResultSet rs) throws SQLException {
