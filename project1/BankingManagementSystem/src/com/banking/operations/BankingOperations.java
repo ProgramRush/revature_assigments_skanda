@@ -11,6 +11,7 @@ import com.banking.model.SavingsAccount;
 import com.banking.model.Transaction;
 import com.banking.model.TransactionSummary;
 import com.banking.utility.AccountNumberGenerator;
+import com.banking.model.AccountType;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -38,7 +39,8 @@ public class BankingOperations implements BankOperations {
     }
 	@Override
     public Customer createCustomer(String name, String email, String phone) throws SQLException {
-		if (name == null || name.isBlank() || email == null || email.isBlank() || phone == null || phone.isBlank()) {
+		if (name == null || name.trim().isEmpty() || email == null || email.trim().isEmpty()
+                || phone == null || phone.trim().isEmpty()) {
             throw new IllegalArgumentException("Customer name, email, and phone cannot be empty.");
         }
 		String insertSql = "INSERT INTO customers (customer_id, customer_name, email, phone) VALUES (?, ?, ?, ?)";
@@ -106,14 +108,7 @@ public class BankingOperations implements BankOperations {
     public Account createBankAccount(int customerId, String accountType) throws SQLException, InvalidAccountException {
 		getCustomerDetails(customerId);
 
-        String normalizedType;
-        if ("Savings".equalsIgnoreCase(accountType) || "1".equals(accountType)) {
-            normalizedType = "Savings";
-        } else if ("Current".equalsIgnoreCase(accountType) || "2".equals(accountType)) {
-            normalizedType = "Current";
-        } else {
-            throw new IllegalArgumentException("Invalid account type. Enter 1 (Savings) or 2 (Current).");
-        }
+        AccountType normalizedType = AccountType.fromInput(accountType);
 
         String insertSql = "INSERT INTO accounts (account_number, customer_id, account_type, balance, created_date) VALUES (?, ?, ?, ?, ?)";
         LocalDate createdDate = LocalDate.now();
@@ -127,13 +122,13 @@ public class BankingOperations implements BankOperations {
             try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
                 ps.setLong(1, accountNumber);
                 ps.setInt(2, customerId);
-                ps.setString(3, normalizedType);
+                ps.setString(3, normalizedType.getDisplayName());
                 ps.setDouble(4, 0.00);
                 ps.setDate(5, Date.valueOf(createdDate));
                 ps.executeUpdate();
             }
 
-            return "Savings".equals(normalizedType)
+            return normalizedType == AccountType.SAVINGS
                     ? new SavingsAccount(accountNumber, customerId, 0.00, createdDate)
                     : new CurrentAccount(accountNumber, customerId, 0.00, createdDate);
         }
@@ -164,32 +159,7 @@ public class BankingOperations implements BankOperations {
 
         Account account = getAccount(accountNumber);
         double newBalance = account.getBalance() + amount;
-
-        String updateSql = "UPDATE accounts SET balance = ? WHERE account_number = ?";
-        String logSql = "INSERT INTO transactions (account_number, transaction_type, amount, transaction_reference) VALUES (?, ?, ?, ?)";
-
-        try (Connection conn = connectionSupplier.get()) {
-            conn.setAutoCommit(false);
-            try (PreparedStatement updatePs = conn.prepareStatement(updateSql);
-                 PreparedStatement logPs = conn.prepareStatement(logSql)) {
-
-                updatePs.setDouble(1, newBalance);
-                updatePs.setLong(2, accountNumber);
-                updatePs.executeUpdate();
-
-                logPs.setLong(1, accountNumber);
-                logPs.setString(2, "DEPOSIT");
-                logPs.setDouble(3, amount);
-                logPs.setString(4, AccountNumberGenerator.generateTransferReference());
-                logPs.executeUpdate();
-
-                conn.commit();
-                return newBalance;
-            } catch (SQLException e) {
-                conn.rollback();
-                throw e;
-            }
-        }
+        return executeBalanceUpdate(accountNumber, newBalance, amount, "DEPOSIT");
     }
 
     @Override
@@ -200,40 +170,10 @@ public class BankingOperations implements BankOperations {
         }
 
         Account account = getAccount(accountNumber);
-
-        if (amount > account.getBalance()) {
-            throw new InsufficientBalanceException(
-                    String.format("Insufficient funds. Available balance: $%.2f, Requested: $%.2f",
-                            account.getBalance(), amount));
-        }
+        account.validateWithdrawal(amount);
 
         double newBalance = account.getBalance() - amount;
-
-        String updateSql = "UPDATE accounts SET balance = ? WHERE account_number = ?";
-        String logSql = "INSERT INTO transactions (account_number, transaction_type, amount, transaction_reference) VALUES (?, ?, ?, ?)";
-
-        try (Connection conn = connectionSupplier.get()) {
-            conn.setAutoCommit(false);
-            try (PreparedStatement updatePs = conn.prepareStatement(updateSql);
-                 PreparedStatement logPs = conn.prepareStatement(logSql)) {
-
-                updatePs.setDouble(1, newBalance);
-                updatePs.setLong(2, accountNumber);
-                updatePs.executeUpdate();
-
-                logPs.setLong(1, accountNumber);
-                logPs.setString(2, "WITHDRAWAL");
-                logPs.setDouble(3, amount);
-                logPs.setString(4, AccountNumberGenerator.generateTransferReference());
-                logPs.executeUpdate();
-
-                conn.commit();
-                return newBalance;
-            } catch (SQLException e) {
-                conn.rollback();
-                throw e;
-            }
-        }
+        return executeBalanceUpdate(accountNumber, newBalance, amount, "WITHDRAWAL");
     }
 
     @Override
@@ -254,11 +194,7 @@ public class BankingOperations implements BankOperations {
         Account sourceAccount = getAccount(fromAccountNumber);
         Account targetAccount = getAccount(toAccountNumber);
 
-        if (amount > sourceAccount.getBalance()) {
-            throw new InsufficientBalanceException(
-                    String.format("Insufficient funds for transfer. Available: $%.2f, Requested: $%.2f",
-                            sourceAccount.getBalance(), amount));
-        }
+        sourceAccount.validateWithdrawal(amount);
 
         String reference = AccountNumberGenerator.generateTransferReference();
         String updateSql = "UPDATE accounts SET balance = ? WHERE account_number = ?";
@@ -342,30 +278,7 @@ public class BankingOperations implements BankOperations {
     
     @Override
     public TransactionSummary generateTransactionSummary(List<Transaction> transactions) {
-        if (transactions == null || transactions.isEmpty()) {
-            return new TransactionSummary(0, 0.0, 0.0, 0.0);
-        }
-
-        long count = transactions.size();
-
-        double totalCredits = transactions.stream()
-                .filter(t -> "DEPOSIT".equalsIgnoreCase(t.getTransactionType())
-                          || "TRANSFER_CREDIT".equalsIgnoreCase(t.getTransactionType()))
-                .mapToDouble(Transaction::getAmount)
-                .sum();
-
-        double totalDebits = transactions.stream()
-                .filter(t -> "WITHDRAWAL".equalsIgnoreCase(t.getTransactionType())
-                          || "TRANSFER_DEBIT".equalsIgnoreCase(t.getTransactionType()))
-                .mapToDouble(Transaction::getAmount)
-                .sum();
-
-        double maxTxn = transactions.stream()
-                .mapToDouble(Transaction::getAmount)
-                .max()
-                .orElse(0.0);
-
-        return new TransactionSummary(count, totalCredits, totalDebits, maxTxn);
+        return TransactionSummary.from(transactions);
     }
 	
 	private Account mapRowToAccount(ResultSet rs) throws SQLException {
@@ -390,6 +303,33 @@ public class BankingOperations implements BankOperations {
         }
     }
 	
-}
+    private double executeBalanceUpdate(long accountNumber, double newBalance,
+            double amount, String transactionType) throws SQLException {
+        String updateSql = "UPDATE accounts SET balance = ? WHERE account_number = ?";
+        String logSql = "INSERT INTO transactions (account_number, transaction_type, amount, transaction_reference) "
+                + "VALUES (?, ?, ?, ?)";
+        try (Connection conn = connectionSupplier.get()) {
+            conn.setAutoCommit(false);
+            try (PreparedStatement updatePs = conn.prepareStatement(updateSql);
+                 PreparedStatement logPs = conn.prepareStatement(logSql)) {
 
+                updatePs.setDouble(1, newBalance);
+                updatePs.setLong(2, accountNumber);
+                updatePs.executeUpdate();
+
+                logPs.setLong(1, accountNumber);
+                logPs.setString(2, transactionType);
+                logPs.setDouble(3, amount);
+                logPs.setString(4, AccountNumberGenerator.generateTransferReference());
+                logPs.executeUpdate();
+
+                conn.commit();
+                return newBalance;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        }
+    }
+}
 

@@ -1,5 +1,7 @@
 package com.banking.model;
 
+import java.util.List;
+
 public class TransactionSummary {
 	private final long totalTransactions;
     private final double totalCredits;
@@ -31,6 +33,32 @@ public class TransactionSummary {
 
     public double getLargestTransaction() {
         return largestTransaction;
+    }
+
+    public static TransactionSummary from(List<Transaction> transactions) {
+        if (transactions == null || transactions.isEmpty()) {
+            return new TransactionSummary(0, 0.0, 0.0, 0.0);
+        }
+
+        double totalCredits = transactions.stream()
+                .filter(t -> "DEPOSIT".equalsIgnoreCase(t.getTransactionType())
+                        || "TRANSFER_CREDIT".equalsIgnoreCase(t.getTransactionType()))
+                .mapToDouble(Transaction::getAmount)
+                .sum();
+
+        double totalDebits = transactions.stream()
+                .filter(t -> "WITHDRAWAL".equalsIgnoreCase(t.getTransactionType())
+                        || "TRANSFER_DEBIT".equalsIgnoreCase(t.getTransactionType()))
+                .mapToDouble(Transaction::getAmount)
+                .sum();
+
+        double maxTransaction = transactions.stream()
+                .mapToDouble(Transaction::getAmount)
+                .max()
+                .orElse(0.0);
+
+        return new TransactionSummary(transactions.size(), totalCredits,
+                totalDebits, maxTransaction);
     }
 
     @Override
