@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>To-Do Application</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        #taskForm {
+            display: flex;
+            gap: 8px;
+        }
+
+        #taskInput {
+            flex: 1;
+            padding: 8px;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        #message {
+            min-height: 20px;
+        }
+
+        #taskList {
+            list-style: none;
+            padding: 0;
+        }
+
+        .task-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid #ddd;
+            padding: 8px 0;
+        }
+
+        .task-text {
+            flex: 1;
+        }
+
+        .completed .task-text {
+            text-decoration: line-through;
+            color: #777;
+        }
+    </style>
+</head>
+<body>
+    <h1>To-Do List</h1>
+
+    <form id="taskForm">
+        <input
+            type="text"
+            id="taskInput"
+            placeholder="Enter a task"
+            maxlength="25"
+            aria-label="Task"
+        >
+        <button type="submit">Add Task</button>
+    </form>
+
+    <p id="message" role="status"></p>
+    <ul id="taskList"></ul>
+
+    <script>
+        const taskForm = document.getElementById("taskForm");
+        const taskInput = document.getElementById("taskInput");
+        const taskList = document.getElementById("taskList");
+        const message = document.getElementById("message");
+
+        let tasks = [];
+
+        function showMessage(text) {
+            message.textContent = text;
+        }
+
+        function displayTasks() {
+            taskList.textContent = "";
+
+            tasks.forEach(function (task) {
+                const listItem = document.createElement("li");
+                listItem.className = "task-item";
+                if (task.completed) {
+                    listItem.classList.add("completed");
+                }
+
+                const checkbox = document.createElement("input");
+                checkbox.type = "checkbox";
+                checkbox.checked = task.completed;
+                checkbox.setAttribute("aria-label", "Mark task as completed");
+                checkbox.addEventListener("change", function () {
+                    task.completed = checkbox.checked;
+                    displayTasks();
+                    showMessage(task.completed ? "Task marked as completed." : "Task marked as incomplete.");
+                });
+
+                const taskText = document.createElement("span");
+                taskText.className = "task-text";
+                taskText.textContent = task.text;
+
+                const deleteButton = document.createElement("button");
+                deleteButton.type = "button";
+                deleteButton.textContent = "Delete";
+                deleteButton.setAttribute("aria-label", "Delete task: " + task.text);
+                deleteButton.addEventListener("click", function () {
+                    tasks = tasks.filter(function (item) {
+                        return item.id !== task.id;
+                    });
+                    displayTasks();
+                    showMessage("Task deleted.");
+                });
+
+                listItem.append(checkbox, taskText, deleteButton);
+                taskList.appendChild(listItem);
+            });
+        }
+
+        taskForm.addEventListener("submit", function (event) {
+            event.preventDefault();
+
+            const taskText = taskInput.value.trim();
+
+            if (taskText === "") {
+                showMessage("Please enter a task.");
+                taskInput.focus();
+                return;
+            }
+
+            if (taskText.length > 25) {
+                showMessage("Task must not be greater than 25 characters.");
+                taskInput.focus();
+                return;
+            }
+
+            tasks.push({
+                id: Date.now(),
+                text: taskText,
+                completed: false
+            });
+
+            taskInput.value = "";
+            displayTasks();
+            showMessage("Task added successfully.");
+            taskInput.focus();
+        });
+
+        taskInput.addEventListener("input", function () {
+            if (taskInput.value.length > 25) {
+                showMessage("Task must not be greater than 25 characters.");
+            } else {
+                showMessage("");
+            }
+        });
+
+        displayTasks();
+    </script>
+</body>
+</html>
