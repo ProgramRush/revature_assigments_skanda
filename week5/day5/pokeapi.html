@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PokeAPI Fetch &amp; Display</title>
+<style>
+  :root {
+    --paper: #e8eef3; --ink: #14213d; --muted: #55627a; --card: #ffffff;
+    --red: #d62839; --line: #cbd6e0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #0f1726; --ink: #e8eef3; --muted: #93a1b8; --card: #182238; --red: #ff5a6a; --line: #2a3650; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+    font: 16px/1.5 "Trebuchet MS", "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -.01em; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  form { display: flex; gap: 8px; margin-bottom: 20px; }
+  input { flex: 1; padding: 12px 14px; font: inherit; color: var(--ink); background: var(--card);
+    border: 2px solid var(--line); border-radius: 10px; }
+  input:focus, button:focus-visible, .mini:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+  button { padding: 12px 20px; font: inherit; font-weight: 700; color: #fff; background: var(--red);
+    border: 0; border-radius: 10px; cursor: pointer; }
+  #status { min-height: 1.6em; margin: 0 0 12px; color: var(--muted); }
+  #status.error { color: var(--red); font-weight: 700; }
+  .card { display: grid; grid-template-columns: 220px 1fr; gap: 24px; align-items: center;
+    background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 24px; }
+  .card img.art { width: 200px; height: 200px; image-rendering: pixelated; background: var(--paper);
+    border-radius: 50%; }
+  .card h2 { margin: 0 0 6px; font-size: 1.7rem; text-transform: capitalize; }
+  .id { color: var(--muted); font-weight: 400; }
+  .chip { display: inline-block; padding: 2px 12px; margin: 0 6px 6px 0; border-radius: 99px;
+    color: #fff; font-size: .85rem; font-weight: 700; text-transform: capitalize; background: #68707f; }
+  .facts { color: var(--muted); margin: 4px 0 14px; font-size: .95rem; }
+  .stat { display: grid; grid-template-columns: 110px 36px 1fr; gap: 8px; align-items: center; font-size: .9rem; }
+  .stat .bar { height: 8px; background: var(--paper); border-radius: 4px; overflow: hidden; }
+  .stat .fill { height: 100%; background: var(--red); border-radius: 4px; }
+  h3.g { margin: 36px 0 12px; font-size: 1.1rem; }
+  #gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+  .mini { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 8px;
+    text-align: center; cursor: pointer; color: var(--ink); font: inherit; }
+  .mini:hover { border-color: var(--red); }
+  .mini img { width: 96px; height: 96px; image-rendering: pixelated; }
+  .mini span { display: block; text-transform: capitalize; font-size: .9rem; }
+  @media (max-width: 600px) { .card { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+    .stat { text-align: left; } form { flex-direction: column; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>PokeAPI Fetch &amp; Display</h1>
+  <p class="sub">Type a name (try pikachu, bulbasaur or charizard) or an ID, or pick one from the gallery.</p>
+
+  <!-- STEP 1: search form -->
+  <form id="search">
+    <input id="name" type="text" placeholder="Pokémon name or ID" autocomplete="off" aria-label="Pokémon name or ID">
+    <button type="submit">Search</button>
+  </form>
+
+  <p id="status" role="status"></p>
+  <section id="result"></section>
+
+  <!-- STRETCH: gallery of the first 20 -->
+  <h3 class="g">First 20 Pokémon</h3>
+  <div id="gallery"></div>
+</main>
+
+<script>
+const API = "https://pokeapi.co/api/v2/pokemon/";
+
+const form = document.querySelector("#search");
+const input = document.querySelector("#name");
+const statusEl = document.querySelector("#status");
+const result = document.querySelector("#result");
+const gallery = document.querySelector("#gallery");
+
+const TYPE_COLORS = {
+  fire: "#e8590c", water: "#1c7ed6", grass: "#2f9e44", electric: "#c99a00", psychic: "#d6336c",
+  ice: "#3bb2c4", dragon: "#5f3dc4", dark: "#343a40", fairy: "#e64980", normal: "#7d8794",
+  fighting: "#c92a2a", flying: "#6c8ce0", poison: "#9c36b5", ground: "#a67c3d", rock: "#8d7b58",
+  bug: "#74a31a", ghost: "#5c4b8a", steel: "#5a7d91"
+};
+
+// STEP 2: fetch with async/await and check res.ok
+async function getPokemon(name) {
+  const res = await fetch(API + name);
+  if (!res.ok) throw new Error(res.status === 404 ? "Not found" : `Request failed (${res.status})`);
+  return res.json();
+}
+
+function setStatus(text, isError = false) {
+  statusEl.textContent = text;
+  statusEl.classList.toggle("error", isError);
+}
+
+// STEP 3: render a card (template literal; only API data is interpolated)
+function toCard(p) {
+  const art = p.sprites.other["official-artwork"].front_default || p.sprites.front_default;
+  const types = p.types.map(t =>
+    `<span class="chip" style="background:${TYPE_COLORS[t.type.name] || "#68707f"}">${t.type.name}</span>`
+  ).join("");
+  const abilities = p.abilities.map(a => a.ability.name.replace("-", " ")).join(", ");
+  const stats = p.stats.map(s => `
+    <div class="stat">
+      <span>${s.stat.name.replace("special-", "sp. ")}</span>
+      <strong>${s.base_stat}</strong>
+      <div class="bar"><div class="fill" style="width:${Math.min(100, s.base_stat / 2)}%"></div></div>
+    </div>`).join("");
+  return `
+    <article class="card">
+      <img class="art" src="${art}" alt="${p.name}">
+      <div>
+        <h2>${p.name} <span class="id">#${p.id}</span></h2>
+        <div>${types}</div>
+        <p class="facts">Height ${p.height / 10} m · Weight ${p.weight / 10} kg · Abilities: ${abilities}</p>
+        ${stats}
+      </div>
+    </article>`;
+}
+
+async function show(name) {
+  setStatus("Loading…");
+  result.innerHTML = "";
+  try {
+    const p = await getPokemon(name);
+    result.innerHTML = toCard(p);
+    setStatus("");
+  } catch (err) {
+    // 404s and network failures both land here
+    setStatus(err.message === "Not found"
+      ? `No Pokémon called "${name}". Check the spelling or try an ID.`
+      : "Could not reach PokeAPI. Check your connection and try again.", true);
+  }
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = input.value.trim().toLowerCase();
+  if (!name) { setStatus("Enter a name or ID first.", true); return; }
+  show(name);
+});
+
+// STRETCH: first 20 with Promise.all; click a card for details
+async function loadGallery() {
+  try {
+    const res = await fetch(API + "?limit=20");
+    if (!res.ok) throw new Error(res.status);
+    const list = await res.json();
+    const all = await Promise.all(list.results.map(r => getPokemon(r.name)));
+    gallery.innerHTML = all.map(p => `
+      <button type="button" class="mini" data-name="${p.name}">
+        <img src="${p.sprites.front_default}" alt="">
+        <span>${p.name}</span>
+      </button>`).join("");
+  } catch {
+    gallery.textContent = "Could not load the gallery.";
+  }
+}
+
+// one delegated listener for every gallery card
+gallery.addEventListener("click", (e) => {
+  const btn = e.target.closest(".mini");
+  if (!btn) return;
+  input.value = btn.dataset.name;
+  show(btn.dataset.name);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+loadGallery();
+show("pikachu");
+</script>
+</body>
+</html>
