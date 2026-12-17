@@ -21,7 +21,7 @@ public class Main {
 		
 		while (running) {
 			printMenu();
-			int choice = InputUtility.readInt("Enter your choice: ");
+			int choice = InputUtility.readPositiveInt("Enter your choice: ");
 			
 			
 			try {
@@ -86,16 +86,16 @@ public class Main {
 	
 	private static void handleCreateCustomer() throws SQLException {
 		String name = InputUtility.readString("Enter customer name: ");
-        String email = InputUtility.readString("Enter email: ");
-        String phone = InputUtility.readString("Enter phone number: ");
+        String email = InputUtility.readEmail("Enter email: ");
+        String phone = InputUtility.readPhone("Enter phone number: ");
         
         Customer customer = bankOps.createCustomer(name, email, phone);
         System.out.println("Customer created successfully! Generated Customer ID: " + customer.getCustomerId());
 	}
 	
 	private static void handleCreateAccount() throws SQLException, InvalidAccountException {
-		int customerId = InputUtility.readInt("Enter Customer ID: ");
-        String type = InputUtility.readString("Enter Account Type (1-Savings, 2-Current): ");
+		int customerId = InputUtility.readPositiveInt("Enter Customer ID: ");
+        String type = InputUtility.readAccountType("Enter Account Type (1-Savings, 2-Current): ");
         
         Account account = bankOps.createBankAccount(customerId, type);
         System.out.println("Bank account created successfully!");
@@ -103,7 +103,7 @@ public class Main {
 	}
 	
 	private static void handleViewCustomerDetails() throws SQLException, InvalidAccountException {
-		int customerId = InputUtility.readInt("Enter Customer ID: ");
+		int customerId = InputUtility.readPositiveInt("Enter Customer ID: ");
 		
 		Customer customer = bankOps.getCustomerDetails(customerId);
 		System.out.println("\n--- Customer Details ---");
@@ -120,23 +120,23 @@ public class Main {
 	}
 	
 	private static void handleDeposit() throws SQLException, InvalidAccountException {
-        long accountNumber = InputUtility.readLong("Enter Account Number: ");
-        double amount = InputUtility.readDouble("Enter Deposit Amount: ");
+        long accountNumber = InputUtility.readPositiveLong("Enter Account Number: ");
+        double amount = InputUtility.readPositiveDouble("Enter Deposit Amount: ");
 
         double updatedBalance = bankOps.deposit(accountNumber, amount);
         System.out.printf("Deposit successful! Updated Balance: $%.2f%n", updatedBalance);
     }
 	
 	private static void handleWithdraw() throws SQLException, InvalidAccountException, InsufficientBalanceException {
-        long accountNumber = InputUtility.readLong("Enter Account Number: ");
-        double amount = InputUtility.readDouble("Enter Withdrawal Amount: ");
+        long accountNumber = InputUtility.readPositiveLong("Enter Account Number: ");
+        double amount = InputUtility.readPositiveDouble("Enter Withdrawal Amount: ");
 
         double updatedBalance = bankOps.withdraw(accountNumber, amount);
         System.out.printf("Withdrawal successful! Updated Balance: $%.2f%n", updatedBalance);
     }
 	
 	private static void handleCheckBalance() throws SQLException, InvalidAccountException {
-        long accountNumber = InputUtility.readLong("Enter Account Number: ");
+        long accountNumber = InputUtility.readPositiveLong("Enter Account Number: ");
         Account account = bankOps.getAccount(accountNumber);
         System.out.printf("Account %d (%s) Current Balance: $%.2f%n",
                 account.getAccountNumber(), account.getAccountType(), account.getBalance());
@@ -144,16 +144,16 @@ public class Main {
 	
 	private static void handleTransfer()
             throws SQLException, InvalidAccountException, InsufficientBalanceException {
-        long fromAccount = InputUtility.readLong("Enter Sender Account Number: ");
-        long toAccount = InputUtility.readLong("Enter Receiver Account Number: ");
-        double amount = InputUtility.readDouble("Enter Transfer Amount: ");
+        long fromAccount = InputUtility.readPositiveLong("Enter Sender Account Number: ");
+        long toAccount = InputUtility.readPositiveLong("Enter Receiver Account Number: ");
+        double amount = InputUtility.readPositiveDouble("Enter Transfer Amount: ");
 
         String reference = bankOps.transferFunds(fromAccount, toAccount, amount);
         System.out.printf("Transfer of $%.2f completed! Reference ID: %s%n", amount, reference);
     }
 	
 	private static void handleTransactionHistory() throws SQLException, InvalidAccountException {
-        long accountNumber = InputUtility.readLong("Enter Account Number: ");
+        long accountNumber = InputUtility.readPositiveLong("Enter Account Number: ");
         List<Transaction> transactions = bankOps.getTransactionHistory(accountNumber);
 
         System.out.println("\n--- Transaction History for Account " + accountNumber + " ---");

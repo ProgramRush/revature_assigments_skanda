@@ -39,9 +39,26 @@ public class BankingOperations implements BankOperations {
     }
 	@Override
     public Customer createCustomer(String name, String email, String phone) throws SQLException {
-		if (name == null || name.trim().isEmpty() || email == null || email.trim().isEmpty()
-                || phone == null || phone.trim().isEmpty()) {
-            throw new IllegalArgumentException("Customer name, email, and phone cannot be empty.");
+		validateRequiredText(name, "Customer name");
+        validateRequiredText(email, "Email");
+        validateRequiredText(phone, "Phone number");
+
+        name = name.trim();
+        email = email.trim().toLowerCase(Locale.ROOT);
+        phone = phone.trim();
+
+        if (name.length() > 100) {
+            throw new IllegalArgumentException("Customer name cannot exceed 100 characters.");
+        }
+        if (email.length() > 100 || !email.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+            throw new IllegalArgumentException("Please enter a valid email address.");
+        }
+        if (phone.length() > 20 || !phone.matches("^[+()0-9 .-]+$")) {
+            throw new IllegalArgumentException("Please enter a valid phone number.");
+        }
+        int phoneDigits = phone.replaceAll("[^0-9]", "").length();
+        if (phoneDigits < 7 || phoneDigits > 15) {
+            throw new IllegalArgumentException("Phone number must contain between 7 and 15 digits.");
         }
 		String insertSql = "INSERT INTO customers (customer_id, customer_name, email, phone) VALUES (?, ?, ?, ?)";
 
@@ -66,6 +83,7 @@ public class BankingOperations implements BankOperations {
 	}
 	
 	public Customer getCustomerDetails(int customerId) throws SQLException, InvalidAccountException {
+		validateCustomerId(customerId);
 		String sql = "SELECT customer_id, customer_name, email, phone FROM customers WHERE customer_id = ?";
 
 		try (Connection conn = connectionSupplier.get();
@@ -88,6 +106,7 @@ public class BankingOperations implements BankOperations {
 	
 	@Override
     public List<Account> getCustomerAccounts(int customerId) throws SQLException {
+		validateCustomerId(customerId);
 		String sql = "SELECT account_number, customer_id, account_type, balance, created_date FROM accounts WHERE customer_id = ?";
         List<Account> accountList = new ArrayList<>();
 
@@ -106,9 +125,9 @@ public class BankingOperations implements BankOperations {
 	
 	@Override
     public Account createBankAccount(int customerId, String accountType) throws SQLException, InvalidAccountException {
-		getCustomerDetails(customerId);
-
+		validateCustomerId(customerId);
         AccountType normalizedType = AccountType.fromInput(accountType);
+		getCustomerDetails(customerId);
 
         String insertSql = "INSERT INTO accounts (account_number, customer_id, account_type, balance, created_date) VALUES (?, ?, ?, ?, ?)";
         LocalDate createdDate = LocalDate.now();
@@ -136,6 +155,7 @@ public class BankingOperations implements BankOperations {
 	
 	@Override
     public Account getAccount(long accountNumber) throws SQLException, InvalidAccountException {
+		validateAccountNumber(accountNumber);
 		String sql = "SELECT account_number, customer_id, account_type, balance, created_date FROM accounts WHERE account_number = ?";
 
 		try (Connection conn = connectionSupplier.get();
@@ -153,9 +173,8 @@ public class BankingOperations implements BankOperations {
 	
 	@Override
     public double deposit(long accountNumber, double amount) throws SQLException, InvalidAccountException {
-        if (amount <= 0) {
-            throw new IllegalArgumentException("Deposit amount must be greater than $0.00.");
-        }
+        validateAccountNumber(accountNumber);
+        validateAmount(amount, "Deposit");
 
         Account account = getAccount(accountNumber);
         double newBalance = account.getBalance() + amount;
@@ -165,9 +184,8 @@ public class BankingOperations implements BankOperations {
     @Override
     public double withdraw(long accountNumber, double amount)
             throws SQLException, InvalidAccountException, InsufficientBalanceException {
-        if (amount <= 0) {
-            throw new IllegalArgumentException("Withdrawal amount must be greater than $0.00.");
-        }
+        validateAccountNumber(accountNumber);
+        validateAmount(amount, "Withdrawal");
 
         Account account = getAccount(accountNumber);
         account.validateWithdrawal(amount);
@@ -178,17 +196,18 @@ public class BankingOperations implements BankOperations {
 
     @Override
     public double checkBalance(long accountNumber) throws SQLException, InvalidAccountException {
+        validateAccountNumber(accountNumber);
         return getAccount(accountNumber).getBalance();
     }
     
     @Override
     public String transferFunds(long fromAccountNumber, long toAccountNumber, double amount)
             throws SQLException, InvalidAccountException, InsufficientBalanceException {
+        validateAccountNumber(fromAccountNumber);
+        validateAccountNumber(toAccountNumber);
+        validateAmount(amount, "Transfer");
         if (fromAccountNumber == toAccountNumber) {
             throw new IllegalArgumentException("Source and destination accounts cannot be the same.");
-        }
-        if (amount <= 0) {
-            throw new IllegalArgumentException("Transfer amount must be greater than $0.00.");
         }
 
         Account sourceAccount = getAccount(fromAccountNumber);
@@ -240,6 +259,7 @@ public class BankingOperations implements BankOperations {
     
     @Override
     public List<Transaction> getTransactionHistory(long accountNumber) throws SQLException, InvalidAccountException {
+        validateAccountNumber(accountNumber);
         getAccount(accountNumber);
 
         String joinSql = "SELECT t.transaction_id, t.account_number, t.transaction_type, " +
@@ -278,6 +298,14 @@ public class BankingOperations implements BankOperations {
     
     @Override
     public TransactionSummary generateTransactionSummary(List<Transaction> transactions) {
+        if (transactions == null) {
+            throw new IllegalArgumentException("Transaction list cannot be null.");
+        }
+        for (Transaction transaction : transactions) {
+            if (transaction == null) {
+                throw new IllegalArgumentException("Transaction list cannot contain null entries.");
+            }
+        }
         return TransactionSummary.from(transactions);
     }
 	
@@ -305,6 +333,12 @@ public class BankingOperations implements BankOperations {
 	
     private double executeBalanceUpdate(long accountNumber, double newBalance,
             double amount, String transactionType) throws SQLException {
+        validateAccountNumber(accountNumber);
+        validateAmount(amount, transactionType);
+        if (!Double.isFinite(newBalance) || newBalance < 0) {
+            throw new IllegalArgumentException("The resulting balance is invalid.");
+        }
+
         String updateSql = "UPDATE accounts SET balance = ? WHERE account_number = ?";
         String logSql = "INSERT INTO transactions (account_number, transaction_type, amount, transaction_reference) "
                 + "VALUES (?, ?, ?, ?)";
@@ -331,5 +365,39 @@ public class BankingOperations implements BankOperations {
             }
         }
     }
-}
 
+    private void validateCustomerId(int customerId) {
+        if (customerId <= 0) {
+            throw new IllegalArgumentException("Customer ID must be a positive number.");
+        }
+    }
+
+    private void validateAccountNumber(long accountNumber) {
+        if (accountNumber <= 0) {
+            throw new IllegalArgumentException("Account number must be a positive number.");
+        }
+    }
+
+    private void validateRequiredText(String value, String fieldName) {
+        if (value == null || value.trim().isEmpty()) {
+            throw new IllegalArgumentException(fieldName + " cannot be empty.");
+        }
+    }
+
+    private void validateAmount(double amount, String operation) {
+        if (!Double.isFinite(amount)) {
+            throw new IllegalArgumentException(operation + " amount must be a valid number.");
+        }
+        if (amount <= 0) {
+            throw new IllegalArgumentException(operation + " amount must be greater than $0.00.");
+        }
+        try {
+            java.math.BigDecimal decimal = java.math.BigDecimal.valueOf(amount);
+            if (decimal.scale() > 2) {
+                throw new IllegalArgumentException(operation + " amount cannot have more than 2 decimal places.");
+            }
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(operation + " amount is invalid.");
+        }
+    }
+}
